@@ -324,6 +324,21 @@ public sealed class Simulation : IDisposable
 
     private void AdvanceDrone(DroneState drone, ref List<ActionRequest>? finished)
     {
+        if (!drone.HasWork)
+        {
+            // Leftover time from a finished action survives one idle tick - long enough for the
+            // script thread to wake and submit the next one - and is then dropped, so standing
+            // about never buys the drone a cheaper action later.
+            if (drone.IdleTicks++ >= 1)
+            {
+                drone.CreditUnits = 0;
+            }
+
+            return;
+        }
+
+        drone.IdleTicks = 0;
+
         var budget = TimeUnits.PerTick + drone.CreditUnits;
         drone.CreditUnits = 0;
 
@@ -334,8 +349,8 @@ public sealed class Simulation : IDisposable
                 var pending = Interlocked.Exchange(ref drone.Pending, null);
                 if (pending is null)
                 {
-                    // Nothing to do. Keep at most one tick of credit so an idle drone cannot bank
-                    // time and then burst through a dozen actions at once.
+                    // Finished early. Bank the remainder, capped at one tick, so fractional action
+                    // costs are genuinely fractional rather than rounding up every time.
                     drone.CreditUnits = Math.Min(budget, TimeUnits.PerTick);
                     return;
                 }

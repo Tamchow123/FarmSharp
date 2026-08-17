@@ -168,6 +168,37 @@ public class SimulationTests
         Assert.Equal(expected, ActionCosts.Cost(kind, argument, speedLevel));
 
     [Fact]
+    public void Fractional_action_costs_are_genuinely_fractional()
+    {
+        // A move at Speed level 1 costs 54 time units, which is 3.375 ticks. Ten of them must take
+        // meaningfully fewer than the forty ticks they cost at level 0: leftover time from one
+        // action is banked towards the next, so the fraction is not silently rounded up each time.
+        using var harness = TestGame.Create("for (var i = 0; i < 10; i++) { Move(Direction.East); }");
+
+        harness.Grant(Tech.Speed);
+        harness.RunToCompletion();
+
+        Assert.Equal(34, harness.Game.Snapshot.Tick);
+    }
+
+    [Fact]
+    public void Speed_bottoms_out_at_one_tick_per_action()
+    {
+        // Ten levels take every action under one tick. The drone cannot go faster than that,
+        // because your script has to run between one action and the next - raise the pace instead.
+        using var harness = TestGame.Create("for (var i = 0; i < 10; i++) { Move(Direction.East); }");
+
+        for (var level = 0; level < 10; level++)
+        {
+            harness.Grant(Tech.Speed);
+        }
+
+        harness.RunToCompletion();
+
+        Assert.Equal(10, harness.Game.Snapshot.Tick);
+    }
+
+    [Fact]
     public void Waiting_is_exactly_the_ticks_asked_for_however_much_speed_you_own()
     {
         Assert.Equal(10 * TimeUnits.PerTick, ActionCosts.Cost(ActionKind.Wait, 10, 0));

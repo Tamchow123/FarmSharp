@@ -37,6 +37,9 @@ public sealed class DroneState
     /// <summary>Leftover time units from a finished action, spendable on the next one.</summary>
     internal int CreditUnits;
 
+    /// <summary>Consecutive ticks with nothing to do. Used to expire stale credit.</summary>
+    internal int IdleTicks;
+
     /// <summary>Whether the drone is mid-action or has one queued.</summary>
     internal bool HasWork => Current is not null || Volatile.Read(ref Pending) is not null;
 
@@ -47,5 +50,6 @@ public sealed class DroneState
         Current = null;
         RemainingUnits = 0;
         CreditUnits = 0;
+        IdleTicks = 0;
     }
 }

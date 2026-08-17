@@ -77,9 +77,20 @@ floating-point drift.
 Senses (`X`, `CanHarvest()`, `Measure()`, `Survey()`, `ItemCount()`, …) are free and never block.
 
 The repeatable **Speed** unlock multiplies every action cost by `0.85^level`, rounded to the nearest
-time unit and floored at one unit. One unit is 1/16 of a tick, so Speed stays meaningful for roughly
-twenty levels instead of running out after nine. `Wait(n)` is exactly `n` ticks and is not affected
-by Speed.
+time unit and floored at one unit.
+
+A drone receives sixteen units of budget each tick and *banks* whatever is left over when an action
+finishes, capped at one tick's worth. That is what the fine resolution buys: a move costing 54 units
+genuinely averages 3.375 ticks rather than rounding up to four every single time. Ten such moves take
+34 ticks, not 40, and a test asserts exactly that.
+
+The floor is one action per tick, and it is not the rounding — it is the round trip. The script
+thread is released only after the tick that completed its action, so it cannot submit twice within
+one tick however cheap the action is. Speed therefore stops helping once the slowest action costs
+sixteen units or fewer, which happens at level 10; that is why `MaxLevel` is 10 and not 20. Past
+that point the lever is the tick rate itself (`+` and turbo), not the drone.
+
+`Wait(n)` is exactly `n` ticks and is not affected by Speed.
 
 ### Growth
 

@@ -91,6 +91,9 @@ internal sealed class App : IDisposable
         _game.SaveGame();
     }
 
+    /// <summary>Asks the display to shut down cleanly, as Ctrl+C does.</summary>
+    internal void RequestQuit() => _quit = true;
+
     /// <summary>Builds a single frame, for <c>--smoke</c>.</summary>
     internal IRenderable OneFrame() => BuildView();
 
@@ -370,6 +373,25 @@ internal sealed class App : IDisposable
     // ---------------------------------------------------------------- views
 
     private IRenderable BuildView()
+    {
+        // A live display that throws mid-frame leaves the terminal in a mess and takes the game
+        // with it. Draw the failure instead; the simulation is untouched either way.
+        try
+        {
+            return BuildViewCore();
+        }
+        catch (Exception ex)
+        {
+            _game.Log.Write(LogLevel.Error, $"Could not draw the screen: {ex.Message}");
+
+            return new Panel(new Markup(Markup.Escape($"{ex.GetType().Name}: {ex.Message}")))
+                .Header("Drawing failed")
+                .Border(BoxBorder.Ascii)
+                .BorderColor(Color.Red);
+        }
+    }
+
+    private IRenderable BuildViewCore()
     {
         var width = AnsiConsole.Profile.Width;
         var height = AnsiConsole.Profile.Height;

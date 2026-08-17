@@ -181,6 +181,11 @@ public sealed class Game : ITechShop, IDisposable
         StopScript();
 
         var files = ReadScriptFiles();
+        if (files.Count == 0)
+        {
+            Log.Write(LogLevel.Warning, $"No .cs files found in {Paths.Scripts}.");
+        }
+
         var compiled = _compiler.Compile(files, _state.Techs);
         _lastCompile = compiled;
         ReportCompile(compiled);

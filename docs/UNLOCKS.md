@@ -15,7 +15,7 @@ belongs to.
 | [Expand](concepts/expand.md) | 30 Hay | yes, to level 9 (x1.8 each) | +1 to the width and height of the farm, up to 12 | - |
 | [Loops](concepts/loops.md) | 10 Hay | no | - | while; for; do; break; continue |
 | [Senses](concepts/senses.md) | 25 Hay | no | X, Y and WorldSize; CanHarvest(); EntityHere and GroundHere; ItemCount(item) | - |
-| [Speed](concepts/speed.md) | 20 Hay | yes, to level 20 (x1.7 each) | -15% action time per level, compounding | - |
+| [Speed](concepts/speed.md) | 20 Hay | yes, to level 10 (x1.7 each) | -15% action time per level, compounding, down to one tick per action | - |
 | [Variables & Operators](concepts/variables-and-operators.md) | 15 Hay | no | - | int, bool, string, double, var; arithmetic including %, ++ and +=; comparisons; string interpolation |
 
 ## Tier 2

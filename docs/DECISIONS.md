@@ -16,17 +16,24 @@ either when it hunts for the repository root.
 
 ## Time and determinism
 
-**Sixteen time units to a tick.** The brief said Speed must never take an action below one tick,
-and also that fractional costs should keep Speed meaningful. Those pull against each other: at
-−15% per level, a two-tick action hits the one-tick floor after four levels and Speed stops
-mattering. The resolution: the simulation counts in time units, sixteen to a tick, and the floor is
-one *unit*. Speed therefore stays meaningful for roughly twenty levels, and every cost is still an
-integer so nothing drifts. If you would rather have a hard one-tick floor, change
-`TimeUnits.MinimumActionCost` to `TimeUnits.PerTick`.
+**Sixteen time units to a tick, and a drone banks its leftovers.** The brief said Speed must never
+take an action below one tick, and also that fractional costs should keep Speed meaningful. Counting
+in whole ticks makes the second impossible: a four-tick move at −15% would round to either three
+ticks or four, so half the levels would do nothing at all. Counting in sixteenths, and carrying the
+remainder of a finished action into the next one, makes the fraction real — a 54-unit move averages
+3.375 ticks, and ten of them take 34 ticks rather than 40. `SimulationTests` asserts that number.
 
-**A drone banks at most one tick of credit.** When an action finishes part-way through a tick the
-leftover budget carries over, so high Speed levels genuinely produce more than one action per tick.
-The carry is capped at one tick's worth so an idle drone cannot bank a fortune and then burst.
+**Speed's real ceiling is the round trip, not the rounding, and `MaxLevel` is 10 because of it.**
+The script thread is released only after the tick in which its action completed, so it cannot submit
+two actions inside one tick however cheap they are. Once the slowest action costs sixteen units or
+fewer — level 10 — buying more Speed changes nothing, and a test pins that floor down. Beyond it the
+lever is the tick rate (`+`, or turbo), not the drone. An earlier draft of this document claimed
+Speed stayed useful for twenty levels; measuring it showed otherwise.
+
+**Banked credit expires after one idle tick.** The carry is capped at one tick's worth so a drone
+cannot bank a fortune and then burst, and it is dropped once the drone has stood still for two ticks
+running, so a pause between scripts never buys the next action a discount. One idle tick is
+tolerated because that is the window the script thread needs to wake up and ask for the next thing.
 
 **splitmix64 rather than `System.Random`.** The whole generator state is one `ulong`, which goes
 straight into the save file. Restoring a seeded `System.Random` would have meant replaying every

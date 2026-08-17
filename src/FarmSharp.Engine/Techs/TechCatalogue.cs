@@ -67,8 +67,10 @@ public static class TechCatalogue
             Summary = "Every action takes about 15% less time. Buy it again and again.",
             BaseCost = [new(Item.Hay, 20)],
             CostGrowth = 1.7,
-            MaxLevel = 20,
-            GameGrants = ["-15% action time per level, compounding"],
+            // Ten levels takes the slowest action to one tick, which is the floor: the drone can
+            // only finish one action per tick because your script has to run in between.
+            MaxLevel = 10,
+            GameGrants = ["-15% action time per level, compounding, down to one tick per action"],
             ConceptCard = "concepts/speed.md",
         },
         new()

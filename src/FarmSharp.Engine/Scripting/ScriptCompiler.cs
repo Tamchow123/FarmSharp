@@ -55,7 +55,7 @@ public sealed class ScriptCompiler
         {
             return new CompileOutcome
             {
-                Errors = [$"There is no {ScriptFile.EntryFileName} in player/Scripts."],
+                Errors = [$"There is no {ScriptFile.EntryFileName} in your scripts folder."],
             };
         }
 

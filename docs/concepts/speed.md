@@ -38,7 +38,11 @@ The drone walks one row for ever, paying the two ticks for a harvest only when t
 
 ## The usual trip-up
 
-The tempting reading is that Speed makes crops grow faster. It does not; it makes the drone quicker, and growth ticks along at its own rate regardless. The related mistake is buying Speed whilst still calling `Harvest()` unconditionally on every tile, which destroys unripe carrots and bushes for nothing and merely lets you waste ticks at fifteen percent better cadence. Fix the route and the guards first, then buy Speed to multiply a route that was already worth running.
+Speed has a floor. Your script has to run between one action and the next, so the drone can never
+finish more than one action per tick — by about level ten every action already costs a single tick
+and further levels change nothing. Past that the lever is the pace itself: `+` and turbo.
+
+The other tempting reading is that Speed makes crops grow faster. It does not; it makes the drone quicker, and growth ticks along at its own rate regardless. The related mistake is buying Speed whilst still calling `Harvest()` unconditionally on every tile, which destroys unripe carrots and bushes for nothing and merely lets you waste ticks at fifteen percent better cadence. Fix the route and the guards first, then buy Speed to multiply a route that was already worth running.
 
 ## Try this
 
