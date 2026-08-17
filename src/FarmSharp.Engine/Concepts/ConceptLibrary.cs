@@ -19,18 +19,33 @@ public sealed class ConceptLibrary
     private readonly Dictionary<Tech, ConceptCard> _cache = [];
     private readonly Lock _gate = new();
 
+    private IReadOnlyList<Tech>? _available;
+
     /// <summary>Creates a library over a docs folder.</summary>
     /// <param name="docsDirectory">The folder holding <c>concepts/</c>.</param>
     public ConceptLibrary(string docsDirectory) =>
         _docsDirectory = docsDirectory ?? throw new ArgumentNullException(nameof(docsDirectory));
 
-    /// <summary>Every unlock that has a card, in shop order.</summary>
-    public IReadOnlyList<Tech> Available =>
-    [
-        .. TechCatalogue.All
-            .Where(d => d.ConceptCard is not null && File.Exists(Path.Combine(_docsDirectory, d.ConceptCard)))
-            .Select(static d => d.Tech),
-    ];
+    /// <summary>
+    /// Every unlock that has a card, in shop order. Cached: this is read every frame while the help
+    /// view is open, and hitting the file system fifteen times a second for it would be silly.
+    /// </summary>
+    public IReadOnlyList<Tech> Available
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _available ??=
+                [
+                    .. TechCatalogue.All
+                        .Where(d => d.ConceptCard is not null
+                            && File.Exists(Path.Combine(_docsDirectory, d.ConceptCard)))
+                        .Select(static d => d.Tech),
+                ];
+            }
+        }
+    }
 
     /// <summary>The card for an unlock, or <see langword="null"/> when there is not one.</summary>
     /// <param name="tech">The unlock to look up.</param>
@@ -80,6 +95,7 @@ public sealed class ConceptLibrary
         lock (_gate)
         {
             _cache.Clear();
+            _available = null;
         }
     }
 

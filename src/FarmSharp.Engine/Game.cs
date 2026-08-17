@@ -148,6 +148,14 @@ public sealed class Game : ITechShop, IDisposable
     public void Start()
     {
         _simulation.Start();
+
+        if (!Directory.Exists(Paths.Scripts))
+        {
+            Log.Write(LogLevel.Warning, $"There is no scripts folder at {Paths.Scripts}.");
+            Log.Write(LogLevel.Warning, "Create it, or point at another one with --scripts <path>.");
+            return;
+        }
+
         Log.Write(LogLevel.Info, "Edit player/Scripts/Main.cs in your editor and save; the game reloads it.");
         Log.Write(LogLevel.Info, "Press H for help, U for the shop, R to run, X to stop.");
     }
@@ -276,13 +284,9 @@ public sealed class Game : ITechShop, IDisposable
                 continue;
             }
 
-            try
+            if (TryReadWithRetries(path, out var text))
             {
-                files.Add(new ScriptFile(path, Path.GetFileName(path), File.ReadAllText(path)));
-            }
-            catch (IOException ex)
-            {
-                Log.Write(LogLevel.Error, $"Could not read {Path.GetFileName(path)}: {ex.Message}");
+                files.Add(new ScriptFile(path, Path.GetFileName(path), text));
             }
         }
 
@@ -292,6 +296,34 @@ public sealed class Game : ITechShop, IDisposable
                 .OrderByDescending(static f => f.IsEntryPoint)
                 .ThenBy(static f => f.Name, StringComparer.OrdinalIgnoreCase),
         ];
+    }
+
+    /// <summary>
+    /// Editors hold a brief lock while they save. Rather than telling the player their file has
+    /// vanished, wait a moment and ask again.
+    /// </summary>
+    private bool TryReadWithRetries(string path, out string text)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                text = File.ReadAllText(path);
+                return true;
+            }
+            catch (IOException) when (attempt < 2)
+            {
+                Thread.Sleep(40);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Write(LogLevel.Error, $"Could not read {Path.GetFileName(path)}: {ex.Message}");
+                break;
+            }
+        }
+
+        text = string.Empty;
+        return false;
     }
 
     // ------------------------------------------------------------- the shop

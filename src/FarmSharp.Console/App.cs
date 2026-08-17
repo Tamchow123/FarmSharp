@@ -94,6 +94,19 @@ internal sealed class App : IDisposable
     /// <summary>Asks the display to shut down cleanly, as Ctrl+C does.</summary>
     internal void RequestQuit() => _quit = true;
 
+    /// <summary>Which view is open. For tests.</summary>
+    internal UiMode Mode => _mode;
+
+    /// <summary>Whether the player has asked to quit. For tests.</summary>
+    internal bool QuitRequested => _quit;
+
+    /// <summary>The concept card on screen, if any. For tests.</summary>
+    internal ConceptCard? OpenCard => _mode is UiMode.Concept ? _card : null;
+
+    /// <summary>Feeds one key press through the same handler the key thread uses. For tests.</summary>
+    /// <param name="key">The key that was pressed.</param>
+    internal void PressForTesting(ConsoleKeyInfo key) => Handle(key);
+
     /// <summary>Builds a single frame, for <c>--smoke</c>.</summary>
     internal IRenderable OneFrame() => BuildView();
 
