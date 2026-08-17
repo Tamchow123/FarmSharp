@@ -55,20 +55,34 @@ internal static class ShopView
         ];
     }
 
-    /// <summary>Builds the shop panel.</summary>
+    /// <summary>Builds the shop panel, showing only as many offers as there is room for.</summary>
     /// <param name="game">The game.</param>
     /// <param name="state">Where the cursor is.</param>
     /// <param name="theme">Glyphs and colours.</param>
-    internal static IRenderable Build(Game game, ShopState state, Theme theme)
+    /// <param name="availableLines">How many lines the panel may occupy, borders included.</param>
+    internal static IRenderable Build(Game game, ShopState state, Theme theme, int availableLines)
     {
+        ArgumentNullException.ThrowIfNull(game);
+        ArgumentNullException.ThrowIfNull(state);
+
         var snapshot = game.Snapshot;
         var offers = Visible(game);
         state.Clamp(offers.Count);
 
+        // Two lines an offer, plus a tier heading here and there, plus the footer and the borders.
+        var budget = Math.Max(6, availableLines - (state.ShowDetails ? 12 : 4));
+        var window = Math.Clamp(budget / 2, 2, Math.Max(2, offers.Count));
+        var first = Math.Clamp(state.Index - (window / 2), 0, Math.Max(0, offers.Count - window));
+
         var rows = new List<IRenderable>();
         var tier = -1;
 
-        for (var i = 0; i < offers.Count; i++)
+        if (first > 0)
+        {
+            rows.Add(new Markup($"[grey42]... {first} more above[/]"));
+        }
+
+        for (var i = first; i < Math.Min(offers.Count, first + window); i++)
         {
             var definition = offers[i];
 
@@ -85,8 +99,11 @@ internal static class ShopView
         {
             rows.Add(new Markup("[grey54]nothing available yet[/]"));
         }
+        else if (first + window < offers.Count)
+        {
+            rows.Add(new Markup($"[grey42]... {offers.Count - first - window} more below[/]"));
+        }
 
-        rows.Add(new Markup(string.Empty));
         rows.Add(new Markup(
             state.ShowDetails
                 ? "[grey54]arrows move  Enter buys  ? hides details  Esc closes[/]"
@@ -94,7 +111,6 @@ internal static class ShopView
 
         if (state.ShowDetails && offers.Count > 0)
         {
-            rows.Add(new Markup(string.Empty));
             rows.Add(Details(offers[state.Index], theme));
         }
 

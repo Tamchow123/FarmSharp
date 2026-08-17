@@ -29,6 +29,36 @@ public class RenderingTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(output));
     }
 
+    [Theory]
+    [InlineData(82, 24)]
+    [InlineData(100, 30)]
+    [InlineData(120, 40)]
+    public void No_view_is_taller_than_the_terminal(int width, int height)
+    {
+        var frames = Frames(width, height, dev: true);
+
+        Assert.NotEmpty(frames);
+
+        for (var i = 0; i < frames.Count; i++)
+        {
+            var lines = frames[i].TrimEnd('\n').Split('\n').Length;
+
+            Assert.True(
+                lines <= height,
+                $"frame {i} is {lines} lines at {width}x{height}; it would be cropped");
+        }
+    }
+
+    [Fact]
+    public void A_long_concept_card_scrolls_rather_than_being_cut_off()
+    {
+        var frames = Frames(82, 24, dev: true);
+        var card = frames[^1];
+
+        Assert.Contains("scroll", card, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("line 1 of", card, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_farm_grid_shows_the_drone_the_axes_and_the_legend()
     {
@@ -68,7 +98,10 @@ public class RenderingTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private string Render(int width, int height, bool dev)
+    private string Render(int width, int height, bool dev) =>
+        string.Join(Environment.NewLine, Frames(width, height, dev));
+
+    private List<string> Frames(int width, int height, bool dev)
     {
         var buffer = new StringBuilder();
         var writer = new StringWriter(buffer);
@@ -98,11 +131,14 @@ public class RenderingTests : IDisposable
 
         using var app = new App(game);
 
+        var frames = new List<string>();
         foreach (var frame in app.SmokeFrames())
         {
+            buffer.Clear();
             console.Write(frame);
+            frames.Add(buffer.ToString());
         }
 
-        return buffer.ToString();
+        return frames;
     }
 }

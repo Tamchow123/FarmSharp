@@ -5,6 +5,7 @@ using FarmSharp.Engine.Concepts;
 using FarmSharp.Engine.Logging;
 using FarmSharp.Engine.Simulation;
 using FarmSharp.Engine.State;
+using FarmSharp.Engine.Techs;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -38,6 +39,8 @@ internal sealed class App : IDisposable
     private const int MinimumWidth = 82;
     private const int MinimumHeight = 24;
     private const int SideColumnWidth = 38;
+    private const int StatusPanelLines = 11;
+    private const int KeysPanelLines = 8;
 
     private static readonly int[] SpeedSteps = [1, 2, 3, 5, 10, 15, 20, 30, 50, 100, 200];
 
@@ -51,6 +54,7 @@ internal sealed class App : IDisposable
     private UiMode _returnMode = UiMode.Farm;
     private ConceptCard? _card;
     private int _helpIndex;
+    private int _scroll;
     private bool _quit;
 
     internal App(Game game)
@@ -88,7 +92,7 @@ internal sealed class App : IDisposable
             });
 
         _game.StopScript();
-        _game.SaveGame();
+        _game.SaveQuietly();
     }
 
     /// <summary>Asks the display to shut down cleanly, as Ctrl+C does.</summary>
@@ -125,6 +129,7 @@ internal sealed class App : IDisposable
             _shop.ToggleDetails();
             frames.Add(BuildView());
             _shop.ToggleDetails();
+            frames.Add(BuildView());
         }
 
         var cards = HelpView.UnlockedCards(_game);
@@ -161,7 +166,7 @@ internal sealed class App : IDisposable
         switch (_mode)
         {
             case UiMode.Welcome:
-                _mode = UiMode.Farm;
+                Open(UiMode.Farm);
                 return;
 
             case UiMode.Shop:
@@ -173,11 +178,7 @@ internal sealed class App : IDisposable
                 return;
 
             case UiMode.Concept:
-                if (key.Key is ConsoleKey.Escape or ConsoleKey.Enter or ConsoleKey.Spacebar)
-                {
-                    _mode = _returnMode;
-                }
-
+                HandleConcept(key);
                 return;
 
             default:
@@ -206,11 +207,11 @@ internal sealed class App : IDisposable
                         : "Saving a script will only compile it. Press R to run.");
                 return;
             case 'U':
-                _mode = UiMode.Shop;
+                Open(UiMode.Shop);
                 return;
             case 'H':
                 _helpIndex = 0;
-                _mode = UiMode.Help;
+                Open(UiMode.Help);
                 return;
             case 'T':
                 _game.Turbo = !_game.Turbo;
@@ -240,12 +241,7 @@ internal sealed class App : IDisposable
                 ChangeSpeed(-1);
                 return;
             default:
-                break;
-        }
-
-        if (key.Key is ConsoleKey.Escape)
-        {
-            _mode = UiMode.Farm;
+                return;
         }
     }
 
@@ -271,7 +267,7 @@ internal sealed class App : IDisposable
                 Buy(offers);
                 return;
             case ConsoleKey.Escape:
-                _mode = UiMode.Farm;
+                Open(UiMode.Farm);
                 return;
             default:
                 break;
@@ -283,10 +279,10 @@ internal sealed class App : IDisposable
                 _shop.ToggleDetails();
                 return;
             case 'U':
-                _mode = UiMode.Farm;
+                Open(UiMode.Farm);
                 return;
             default:
-                break;
+                return;
         }
     }
 
@@ -298,15 +294,23 @@ internal sealed class App : IDisposable
         {
             case ConsoleKey.UpArrow:
                 _helpIndex = Math.Max(0, _helpIndex - 1);
+                _scroll = 0;
                 return;
             case ConsoleKey.DownArrow:
                 _helpIndex = Math.Min(Math.Max(0, cards.Count - 1), _helpIndex + 1);
+                _scroll = 0;
+                return;
+            case ConsoleKey.PageDown:
+                _scroll += 10;
+                return;
+            case ConsoleKey.PageUp:
+                _scroll = Math.Max(0, _scroll - 10);
                 return;
             case ConsoleKey.Enter when cards.Count > 0:
                 Show(_game.Concepts.For(cards[Math.Clamp(_helpIndex, 0, cards.Count - 1)]), UiMode.Help);
                 return;
             case ConsoleKey.Escape:
-                _mode = UiMode.Farm;
+                Open(UiMode.Farm);
                 return;
             default:
                 break;
@@ -314,11 +318,41 @@ internal sealed class App : IDisposable
 
         if (char.ToUpperInvariant(key.KeyChar) is 'H' or 'Q')
         {
-            _mode = UiMode.Farm;
+            Open(UiMode.Farm);
         }
     }
 
-    private void Buy(IReadOnlyList<Engine.Techs.TechDefinition> offers)
+    private void HandleConcept(ConsoleKeyInfo key)
+    {
+        switch (key.Key)
+        {
+            case ConsoleKey.DownArrow:
+                _scroll++;
+                return;
+            case ConsoleKey.UpArrow:
+                _scroll = Math.Max(0, _scroll - 1);
+                return;
+            case ConsoleKey.PageDown:
+                _scroll += 10;
+                return;
+            case ConsoleKey.PageUp:
+                _scroll = Math.Max(0, _scroll - 10);
+                return;
+            case ConsoleKey.Escape or ConsoleKey.Enter or ConsoleKey.Spacebar:
+                Open(_returnMode);
+                return;
+            default:
+                return;
+        }
+    }
+
+    private void Open(UiMode mode)
+    {
+        _mode = mode;
+        _scroll = 0;
+    }
+
+    private void Buy(IReadOnlyList<TechDefinition> offers)
     {
         if (offers.Count == 0)
         {
@@ -343,7 +377,7 @@ internal sealed class App : IDisposable
 
         _card = card;
         _returnMode = returnTo;
-        _mode = UiMode.Concept;
+        Open(UiMode.Concept);
     }
 
     private void ChangeSpeed(int direction)
@@ -358,7 +392,7 @@ internal sealed class App : IDisposable
         var next = Math.Clamp(index + direction, 0, SpeedSteps.Length - 1);
         _game.Settings.TicksPerSecond = SpeedSteps[next];
 
-        if (_game.Turbo && direction != 0)
+        if (_game.Turbo)
         {
             _game.Turbo = false;
         }
@@ -414,36 +448,68 @@ internal sealed class App : IDisposable
             return TooSmall(width, height);
         }
 
-        var snapshot = _game.Snapshot;
-
-        IRenderable top = _mode switch
+        // The modal views own the whole window. They are longer than most terminals are tall, so
+        // they scroll rather than being silently cropped.
+        switch (_mode)
         {
-            UiMode.Help => HelpView.Build(_game, _helpIndex, _theme),
-            UiMode.Concept when _card is not null => HelpView.Card(_card, _theme),
-            UiMode.Welcome => Welcome(),
-            _ => TopRow(snapshot, height),
-        };
+            case UiMode.Welcome:
+                return Modal("Welcome", WelcomeLines(), Color.Yellow, height, "press any key to start");
 
-        var logLines = Math.Clamp(height - EstimateTopHeight(snapshot, height) - 3, 3, 14);
+            case UiMode.Help:
+                return Modal("Help", HelpView.Lines(_game, _helpIndex), Color.Aqua, height, "Esc closes");
 
-        return new Rows(top, LogView.Build(_game.Log, logLines, _theme));
+            case UiMode.Concept when _card is not null:
+                return Modal(
+                    _card.Title,
+                    HelpView.CardLines(_card, _theme, Math.Max(20, width - 4)),
+                    Color.Yellow,
+                    height,
+                    "up and down to scroll, Esc to close");
+
+            default:
+                break;
+        }
+
+        var logLines = height >= 34 ? 8 : height >= 28 ? 5 : 3;
+        var top = height - logLines - 2;
+
+        return new Rows(TopRow(_game.Snapshot, top), LogView.Build(_game.Log, logLines, _theme));
     }
 
-    private IRenderable TopRow(WorldSnapshot snapshot, int height)
+    private IRenderable TopRow(WorldSnapshot snapshot, int budget)
     {
+        var items = 0;
+        foreach (var item in Inventory.Items)
+        {
+            if (snapshot.Count(item) > 0)
+            {
+                items++;
+            }
+        }
+
+        var inventoryLines = Math.Max(1, items) + 2;
         var side = new List<IRenderable>();
 
         if (_mode is UiMode.Shop)
         {
-            side.Add(ShopView.Build(_game, _shop, _theme));
-            side.Add(SidePanels.Inventory(snapshot, _theme));
+            var showInventory = budget >= inventoryLines + 14;
+            side.Add(ShopView.Build(
+                _game,
+                _shop,
+                _theme,
+                budget - (showInventory ? inventoryLines : 0)));
+
+            if (showInventory)
+            {
+                side.Add(SidePanels.Inventory(snapshot, _theme));
+            }
         }
         else
         {
             side.Add(SidePanels.Inventory(snapshot, _theme));
             side.Add(SidePanels.Status(_game, snapshot, _theme));
 
-            if (height >= 34)
+            if (budget >= inventoryLines + StatusPanelLines + KeysPanelLines)
             {
                 side.Add(SidePanels.Keys(_theme));
             }
@@ -457,56 +523,79 @@ internal sealed class App : IDisposable
         return grid;
     }
 
-    private int EstimateTopHeight(WorldSnapshot snapshot, int height)
+    /// <summary>A full-window panel showing a scrollable window onto a long list of lines.</summary>
+    private IRenderable Modal(string header, IReadOnlyList<string> lines, Color colour, int height, string hint)
     {
-        if (_mode is UiMode.Help or UiMode.Concept or UiMode.Welcome)
-        {
-            return Math.Max(10, height - 9);
-        }
+        // A line wider than the panel wraps, so the window is measured in rendered rows rather than
+        // in list entries: one long line of example code can be worth two or three of them.
+        var inner = Math.Max(20, AnsiConsole.Profile.Width - 4);
+        var reserved = RowCount(FooterFor(hint, lines.Count, lines.Count), inner);
+        var budget = Math.Max(1, height - 2 - reserved);
 
-        var farm = snapshot.Size + 7;
+        // The furthest useful scroll is the offset whose window still ends on the last line.
+        var furthest = lines.Count;
+        var tail = 0;
 
-        var items = 0;
-        foreach (var item in Inventory.Items)
+        for (var i = lines.Count - 1; i >= 0; i--)
         {
-            if (snapshot.Count(item) > 0)
+            tail += RowCount(lines[i], inner);
+            if (tail > budget)
             {
-                items++;
+                break;
             }
+
+            furthest = i;
         }
 
-        var side = _mode is UiMode.Shop
-            ? 22 + Math.Max(1, items) + 2
-            : Math.Max(1, items) + 2 + 12 + (height >= 34 ? 8 : 0);
+        _scroll = Math.Clamp(_scroll, 0, Math.Max(0, furthest));
 
-        return Math.Max(farm, side);
-    }
+        var window = new List<string>();
+        var used = 0;
 
-    private IRenderable Welcome()
-    {
-        var lines = string.Join(
-            Environment.NewLine,
-            "[bold underline white]The Farmer Was Refactored[/]",
-            string.Empty,
-            "  A drone works this farm. You write the C# that tells it what to do.",
-            string.Empty,
-            $"  1. Open [aqua]{Markup.Escape(Path.Combine(_game.Paths.Scripts, "Main.cs"))}[/] in your editor.",
-            "  2. Change it and save. The game recompiles and reruns it straight away.",
-            "  3. Harvesting pays items. Press [bold]U[/] to spend them on unlocks.",
-            "  4. Each unlock gives you more farm, or more C#, or both - with a short card",
-            "     explaining the idea and one idiomatic way to use it.",
-            string.Empty,
-            "  Actions cost time; senses are free. The farm grows whether you are watching or not.",
-            "  Harvesting something unripe destroys it - which is why Senses is worth buying.",
-            string.Empty,
-            "[grey54]  press any key to start[/]");
+        for (var i = _scroll; i < lines.Count; i++)
+        {
+            var cost = RowCount(lines[i], inner);
+            if (used + cost > budget && window.Count > 0)
+            {
+                break;
+            }
 
-        return new Panel(new Markup(lines))
-            .Header("Welcome")
+            window.Add(lines[i]);
+            used += cost;
+        }
+
+        window.Add(furthest == 0
+            ? $"[grey54]{Markup.Escape(hint)}[/]"
+            : FooterFor(hint, _scroll + 1, lines.Count));
+
+        return new Panel(new Markup(string.Join(Environment.NewLine, window)))
+            .Header($"[bold]{Markup.Escape(header)}[/]")
             .Border(_theme.Border)
-            .BorderColor(Color.Yellow)
+            .BorderColor(colour)
             .Expand();
     }
+
+    private static string FooterFor(string hint, int line, int count) =>
+        $"[grey54]{Markup.Escape(hint)}  -  line {line} of {count}[/]";
+
+    private static int RowCount(string line, int width) =>
+        Math.Max(1, ((Markup.Remove(line).Length + width) - 1) / width);
+
+    private IReadOnlyList<string> WelcomeLines() =>
+    [
+        "[bold underline white]The Farmer Was Refactored[/]",
+        string.Empty,
+        "  A drone works this farm. You write the C# that tells it what to do.",
+        string.Empty,
+        $"  1. Open [aqua]{Markup.Escape(Path.Combine(_game.Paths.Scripts, "Main.cs"))}[/] in your editor.",
+        "  2. Change it and save. The game recompiles and reruns it straight away.",
+        "  3. Harvesting pays items. Press [bold]U[/] to spend them on unlocks.",
+        "  4. Each unlock gives you more farm, or more C#, or both - with a short card",
+        "     explaining the idea and one idiomatic way to use it.",
+        string.Empty,
+        "  Actions cost time; senses are free. The farm grows whether you are watching or not.",
+        "  Harvesting something unripe destroys it - which is why Senses is worth buying.",
+    ];
 
     private IRenderable TooSmall(int width, int height) =>
         new Panel(new Markup(
