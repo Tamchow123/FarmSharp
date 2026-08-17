@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>FarmSharp.Sdk</RootNamespace>
+    <!-- IntelliSense in the player's editor is the whole point of this assembly. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FarmSharp.Engine" />
+    <InternalsVisibleTo Include="FarmSharp.Engine.Tests" />
+  </ItemGroup>
+
+</Project>

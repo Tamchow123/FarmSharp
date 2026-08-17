@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+artifacts/
+
+# Saved games are personal.
+saves/*.json
+saves/*.json.tmp
+saves/*.bak
