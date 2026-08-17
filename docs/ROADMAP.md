@@ -22,7 +22,7 @@ card and the tests.
 - [x] Spectre.Console host: grid, inventory, status, shop, help, concept cards, log
 - [x] File watcher with debounce, auto-restart, CLI flags, `--smoke`
 - [x] Concept cards for every tier 0–2 unlock
-- [x] 128 tests including the gate accept/reject matrix and an architecture guard
+- [x] 180 tests including the gate accept/reject matrix and an architecture guard
 - [x] `README`, `CLAUDE.md`, `DESIGN`, `DECISIONS`, `ROADMAP`, generated `UNLOCKS`/`API`, `PROMPTS`
 
 ## Phase 1 — tier 3
@@ -82,4 +82,7 @@ card and the tests.
 ## Changelog
 
 - **Phase 0** — the whole spine: SDK, simulation, gate, Roslyn pipeline, saves, terminal UI, tiers
-  0–2 with their concept cards, 128 tests, and the documentation set.
+  0–2 with their concept cards, 180 tests, and the documentation set. Closed with a review pass
+  that hardened the save path against files it cannot read, stopped the gate from rejecting
+  `out var`, made the long views scroll rather than crop at 82x24, and put a test behind every
+  concept card's worked example so none of them can quietly stop farming.
