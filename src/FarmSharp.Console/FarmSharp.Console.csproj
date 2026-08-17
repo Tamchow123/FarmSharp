@@ -14,4 +14,8 @@
     <ProjectReference Include="..\FarmSharp.Engine\FarmSharp.Engine.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="FarmSharp.Engine.Tests" />
+  </ItemGroup>
+
 </Project>

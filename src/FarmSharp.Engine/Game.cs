@@ -48,6 +48,7 @@ public sealed class Game : ITechShop, IDisposable
         if (!options.NewGame && options.LoadOnStart && _saves.Exists(options.Slot))
         {
             LoadInto(_state, options.Slot);
+            StartedFresh = false;
         }
 
         if (options.FreePlay)
@@ -96,6 +97,9 @@ public sealed class Game : ITechShop, IDisposable
     /// <summary>Which slot is in use.</summary>
     public int Slot => _options.Slot;
 
+    /// <summary>Whether this session began without a saved game to load.</summary>
+    public bool StartedFresh { get; private set; } = true;
+
     /// <summary>Whether the gate is switched off.</summary>
     public bool FreePlay => _state.Techs.FreePlay;
 
@@ -114,6 +118,17 @@ public sealed class Game : ITechShop, IDisposable
 
     /// <summary>Lifetime and current-run totals. Read only; the simulation owns it.</summary>
     public GameStats Stats => _state.Stats;
+
+    /// <summary>
+    /// Runs work against the game state on the simulation thread. For tests, which need to set a
+    /// world up without going through a script.
+    /// </summary>
+    /// <param name="work">What to do.</param>
+    internal void Invoke(Action<GameState> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        _simulation.Invoke(() => work(_state));
+    }
 
     /// <summary>Starts the simulation thread.</summary>
     public void Start()
@@ -450,7 +465,8 @@ public sealed class Game : ITechShop, IDisposable
 
     private void GrantDevResources()
     {
-        foreach (var item in Inventory.Items)
+        // Only the currencies the game actually uses yet, so the inventory panel stays readable.
+        foreach (var item in (Item[])[Item.Hay, Item.Wood, Item.Carrot, Item.Water])
         {
             _state.Inventory.Add(item, 10_000);
         }

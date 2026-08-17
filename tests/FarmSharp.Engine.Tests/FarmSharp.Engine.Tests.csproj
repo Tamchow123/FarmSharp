@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FarmSharp.Engine\FarmSharp.Engine.csproj" />
+    <ProjectReference Include="..\..\src\FarmSharp.Console\FarmSharp.Console.csproj" />
   </ItemGroup>
 
 </Project>

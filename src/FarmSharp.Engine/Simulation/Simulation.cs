@@ -115,20 +115,32 @@ public sealed class Simulation : IDisposable
 
         if (!_running || Thread.CurrentThread == _thread)
         {
-            return work();
+            var inline = work();
+            PublishSnapshot();
+            return inline;
         }
 
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         _commands.Enqueue(() =>
         {
+            T result;
+
             try
             {
-                completion.TrySetResult(work());
+                result = work();
             }
             catch (Exception ex)
             {
+                PublishSnapshot();
                 completion.TrySetException(ex);
+                return;
             }
+
+            // Publish before releasing the caller. A command may have bought an unlock or loaded a
+            // save, and the caller will read the snapshot the moment this returns - in lockstep mode
+            // the next tick might never come.
+            PublishSnapshot();
+            completion.TrySetResult(result);
         });
         _work.Set();
 

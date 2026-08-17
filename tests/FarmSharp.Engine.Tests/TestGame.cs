@@ -57,6 +57,16 @@ internal sealed class TestGame : IDisposable
     internal void AddScript(string name, string text) =>
         File.WriteAllText(Path.Combine(Game.Paths.Scripts, name), text);
 
+    /// <summary>Grants unlocks without paying for them and without granting any items.</summary>
+    internal void Grant(params Sdk.Tech[] techs) =>
+        Game.Invoke(state =>
+        {
+            foreach (var tech in techs)
+            {
+                state.Techs.Grant(tech);
+            }
+        });
+
     /// <summary>Runs the script and waits for it to finish.</summary>
     internal void RunToCompletion(TimeSpan? timeout = null)
     {
