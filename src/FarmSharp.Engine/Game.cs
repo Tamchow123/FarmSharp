@@ -130,6 +130,20 @@ public sealed class Game : ITechShop, IDisposable
         _simulation.Invoke(() => work(_state));
     }
 
+    /// <summary>
+    /// Advances the world by a number of ticks without a script running. For tests, which need a
+    /// crop to reach a known state before the drone touches it.
+    /// </summary>
+    /// <param name="ticks">How many ticks to advance.</param>
+    internal void TickForTesting(int ticks) =>
+        _simulation.Invoke(() =>
+        {
+            for (var tick = 0; tick < ticks; tick++)
+            {
+                _simulation.TickOnceForTesting();
+            }
+        });
+
     /// <summary>Starts the simulation thread.</summary>
     public void Start()
     {
