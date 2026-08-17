@@ -94,6 +94,44 @@ public class ConceptCardTests
         }
     }
 
+    /// <summary>
+    /// The cards whose worked example is a farming loop. Compiling is not enough: an example that
+    /// runs for ever and collects nothing teaches the wrong thing, and only running it finds that
+    /// out.
+    /// </summary>
+    public static TheoryData<Tech, Item> ExamplesThatMustPay =>
+        new()
+        {
+            { Tech.Conditionals, Item.Hay },
+            { Tech.Speed, Item.Hay },
+            { Tech.Expand, Item.Hay },
+            { Tech.Carrots, Item.Carrot },
+            { Tech.Woodcutting, Item.Wood },
+            { Tech.Methods, Item.Hay },
+            { Tech.Collections, Item.Hay },
+        };
+
+    [Theory]
+    [MemberData(nameof(ExamplesThatMustPay))]
+    public void The_worked_example_actually_farms(Tech tech, Item expected)
+    {
+        using var harness = TestGame.Create(FarmExample(Read(tech)));
+
+        harness.Grant(OwnedWhenShown[tech]);
+
+        var paid = harness.RunUntil(
+            () => harness.Game.Snapshot.Count(expected) > 0,
+            TimeSpan.FromSeconds(20));
+
+        Assert.True(
+            harness.Game.LastCompile?.Success ?? false,
+            $"the {tech} card did not compile: {string.Join("; ", harness.Game.LastCompile?.Errors ?? [])}");
+
+        Assert.True(
+            paid,
+            $"the {tech} card's example ran for {harness.Game.Snapshot.Tick} ticks without collecting any {expected}");
+    }
+
     private static string Read(Tech tech)
     {
         var definition = TechCatalogue.Require(tech);

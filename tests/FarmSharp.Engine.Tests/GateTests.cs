@@ -111,6 +111,40 @@ public class GateTests
         Assert.Contains(outcome.Gate, diagnostic => diagnostic.Tech == Tech.Conditionals);
     }
 
+    [Theory]
+    [InlineData("int.TryParse(\"3\", out var parsed);\nLog(parsed);\n")]
+    [InlineData("var text = \"3\";\nif (int.TryParse(text, out int number)) { Log(number); }\n")]
+    public void An_out_variable_is_not_mistaken_for_pattern_matching(string source)
+    {
+        // 'out var x' and tuple deconstruction share a syntax kind. Gating that kind rejected code
+        // anyone who can call a method is entitled to write, and named an unlock that is not even
+        // for sale.
+        var techs = new TechState();
+        foreach (var tech in (Tech[])[Tech.Loops, Tech.VariablesAndOperators, Tech.Conditionals, Tech.Methods])
+        {
+            techs.Grant(tech);
+        }
+
+        var outcome = new ScriptCompiler().Compile(
+            [new ScriptFile("Main.cs", "Main.cs", source)],
+            techs);
+
+        Assert.Empty(outcome.Gate);
+    }
+
+    [Fact]
+    public void Deconstruction_still_needs_the_patterns_unlock()
+    {
+        var techs = new TechState();
+        techs.Grant(Tech.VariablesAndOperators);
+
+        var outcome = new ScriptCompiler().Compile(
+            [new ScriptFile("Main.cs", "Main.cs", "var pair = (1, 2);\nvar (a, b) = pair;\nLog(a + b);\n")],
+            techs);
+
+        Assert.Contains(outcome.Gate, diagnostic => diagnostic.Tech == Tech.PatternsAndTuples);
+    }
+
     [Fact]
     public void Free_play_lets_anything_through()
     {

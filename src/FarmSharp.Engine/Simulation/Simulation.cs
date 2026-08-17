@@ -523,7 +523,7 @@ public sealed class Simulation : IDisposable
     {
         if (!_state.Techs.Owns(Tech.Carrots))
         {
-            _log.WriteThrottled("till-locked", LogLevel.Warning, "Tilling needs the Carrots unlock. Press U.");
+            _log.WriteThrottled("till-locked", LogLevel.Warning, Locked(Tech.Carrots, "Tilling"));
             return false;
         }
 
@@ -543,7 +543,7 @@ public sealed class Simulation : IDisposable
             _log.WriteThrottled(
                 $"plant-locked-{crop}",
                 LogLevel.Warning,
-                $"Planting {Describe(crop)} needs the {TechCatalogue.DisplayName(required)} unlock. Press U.");
+                Locked(required, $"Planting {Describe(crop)}"));
             return false;
         }
 
@@ -577,7 +577,7 @@ public sealed class Simulation : IDisposable
     {
         if (!_state.Techs.Owns(Tech.Watering))
         {
-            _log.WriteThrottled("water-locked", LogLevel.Warning, "Watering needs the Watering unlock. Press U.");
+            _log.WriteThrottled("water-locked", LogLevel.Warning, Locked(Tech.Watering, "Watering"));
             return false;
         }
 
@@ -596,7 +596,7 @@ public sealed class Simulation : IDisposable
     {
         if (!_state.Techs.Owns(Tech.Cactus))
         {
-            _log.WriteThrottled("swap-locked", LogLevel.Warning, "Swapping needs the Cactus unlock. Press U.");
+            _log.WriteThrottled("swap-locked", LogLevel.Warning, Locked(Tech.Cactus, "Swapping"));
             return false;
         }
 
@@ -622,11 +622,10 @@ public sealed class Simulation : IDisposable
 
     private bool DoUseItem(Item item)
     {
-        var required = TechRequirements.ForItem(item);
         _log.WriteThrottled(
             $"use-{item}",
             LogLevel.Warning,
-            $"Using {item} needs the {TechCatalogue.DisplayName(required)} unlock, which is not in the game yet.");
+            Locked(TechRequirements.ForItem(item), $"Using {item}"));
         return false;
     }
 
@@ -645,6 +644,20 @@ public sealed class Simulation : IDisposable
         Direction.West => (-1, 0),
         _ => (0, 0),
     };
+
+    /// <summary>
+    /// Why an action was refused. Only points at the shop for unlocks the shop actually sells;
+    /// telling the player to press U for something that is not there yet would be worse than
+    /// saying nothing.
+    /// </summary>
+    private static string Locked(Tech tech, string what)
+    {
+        var name = TechCatalogue.DisplayName(tech);
+
+        return TechCatalogue.Find(tech) is null
+            ? $"{what} needs the {name} unlock, which is not in the game yet."
+            : $"{what} needs the {name} unlock. Press U to buy it.";
+    }
 
     private static string Describe(Entity entity) => entity switch
     {

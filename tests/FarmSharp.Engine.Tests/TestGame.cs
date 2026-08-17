@@ -74,6 +74,30 @@ internal sealed class TestGame : IDisposable
         WaitForScript(timeout);
     }
 
+    /// <summary>
+    /// Runs an endless script until a condition holds, then stops it.
+    /// </summary>
+    /// <param name="condition">What the script is supposed to achieve.</param>
+    /// <param name="timeout">How long to give it.</param>
+    /// <returns>Whether the condition held.</returns>
+    internal bool RunUntil(Func<bool> condition, TimeSpan? timeout = null)
+    {
+        Game.RunScript();
+
+        var clock = Stopwatch.StartNew();
+        var limit = timeout ?? TimeSpan.FromSeconds(30);
+
+        while (clock.Elapsed < limit && !condition() && Game.IsScriptRunning)
+        {
+            Thread.Sleep(5);
+        }
+
+        var met = condition();
+        Game.StopScript();
+
+        return met;
+    }
+
     /// <summary>Waits until nothing is running.</summary>
     internal void WaitForScript(TimeSpan? timeout = null)
     {

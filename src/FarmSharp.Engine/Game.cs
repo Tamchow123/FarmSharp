@@ -31,6 +31,7 @@ public sealed class Game : ITechShop, IDisposable
     private CancellationTokenSource? _cancellation;
     private volatile bool _scriptRunning;
     private volatile CompileOutcome? _lastCompile;
+    private volatile bool _slotUnreadable;
 
     /// <summary>Creates and prepares a game, loading the slot unless told otherwise.</summary>
     /// <param name="options">How to start.</param>
@@ -47,8 +48,7 @@ public sealed class Game : ITechShop, IDisposable
 
         if (!options.NewGame && options.LoadOnStart && _saves.Exists(options.Slot))
         {
-            LoadInto(_state, options.Slot);
-            StartedFresh = false;
+            StartedFresh = !LoadInto(_state, options.Slot);
         }
 
         if (options.FreePlay)
@@ -99,6 +99,13 @@ public sealed class Game : ITechShop, IDisposable
 
     /// <summary>Whether this session began without a saved game to load.</summary>
     public bool StartedFresh { get; private set; } = true;
+
+    /// <summary>
+    /// Whether the slot holds a file this build could not read. While this is true nothing writes
+    /// to it automatically, so a save the game cannot understand is never destroyed by a save the
+    /// game can.
+    /// </summary>
+    public bool SlotUnreadable => _slotUnreadable;
 
     /// <summary>Whether the gate is switched off.</summary>
     public bool FreePlay => _state.Techs.FreePlay;
@@ -216,11 +223,18 @@ public sealed class Game : ITechShop, IDisposable
             compiled,
             cancellation,
             () => DroneContext.Current = runtime,
-            OnScriptFinished);
+            failure => OnScriptFinished(cancellation, failure));
     }
 
-    private void OnScriptFinished(Exception? failure)
+    private void OnScriptFinished(CancellationTokenSource owner, Exception? failure)
     {
+        // Belt and braces alongside the host's own check: a callback from a run that has already
+        // been replaced must not clear the current run's work.
+        if (!ReferenceEquals(_cancellation, owner))
+        {
+            return;
+        }
+
         _scriptRunning = false;
 
         try
@@ -440,18 +454,34 @@ public sealed class Game : ITechShop, IDisposable
 
     // ---------------------------------------------------------------- saves
 
-    /// <summary>Writes the current game to its slot.</summary>
+    /// <summary>
+    /// Writes the current game to its slot, at the player's explicit request. If the slot holds a
+    /// file this build could not read, that file is moved aside first rather than overwritten.
+    /// </summary>
     public void SaveGame()
     {
-        try
+        if (_slotUnreadable)
         {
-            _simulation.Invoke(() => _saves.Save(_options.Slot, SaveMapper.ToSave(_state)));
-            _sinceAutosave.Restart();
-            Log.Write(LogLevel.Info, $"Saved to slot {_options.Slot}.");
+            try
+            {
+                var kept = _saves.SetAside(_options.Slot);
+                if (kept is not null)
+                {
+                    Log.Write(LogLevel.Warning, $"The unreadable save was kept as {Path.GetFileName(kept)}.");
+                }
+
+                _slotUnreadable = false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Write(LogLevel.Error, $"Could not set the unreadable save aside: {ex.Message}");
+                return;
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+
+        if (Write())
         {
-            Log.Write(LogLevel.Error, $"Could not save: {ex.Message}");
+            Log.Write(LogLevel.Info, $"Saved to slot {_options.Slot}.");
         }
     }
 
@@ -471,16 +501,41 @@ public sealed class Game : ITechShop, IDisposable
             return;
         }
 
+        SaveQuietly();
+    }
+
+    /// <summary>
+    /// Saves without saying so, as autosave and quitting do. Refuses while the slot holds something
+    /// this build could not read: the player's file is worth more than this session.
+    /// </summary>
+    public void SaveQuietly()
+    {
+        _sinceAutosave.Restart();
+
+        if (_slotUnreadable)
+        {
+            Log.Write(
+                LogLevel.Warning,
+                $"Slot {_options.Slot} was not readable, so it has been left alone. Press S to keep a copy and save over it.");
+            return;
+        }
+
+        Write();
+    }
+
+    private bool Write()
+    {
         try
         {
             _simulation.Invoke(() => _saves.Save(_options.Slot, SaveMapper.ToSave(_state)));
+            _sinceAutosave.Restart();
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Write(LogLevel.Warning, $"Autosave failed: {ex.Message}");
+            Log.Write(LogLevel.Error, $"Could not save: {ex.Message}");
+            return false;
         }
-
-        _sinceAutosave.Restart();
     }
 
     /// <summary>Starts a fresh farm, keeping unlocks, inventory and statistics.</summary>
@@ -494,15 +549,25 @@ public sealed class Game : ITechShop, IDisposable
         });
     }
 
-    private void LoadInto(GameState state, int slot)
+    private bool LoadInto(GameState state, int slot)
     {
         if (!_saves.TryLoad(slot, out var model, out var error, out var migratedFrom))
         {
-            Log.Write(LogLevel.Warning, error ?? $"Could not load slot {slot}.");
-            return;
+            RefuseToTouch(slot, error ?? $"Could not load slot {slot}.");
+            return false;
         }
 
-        SaveMapper.FromSave(state, model!);
+        try
+        {
+            SaveMapper.FromSave(state, model!);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
+        {
+            RefuseToTouch(slot, $"Slot {slot} could not be restored: {ex.Message}");
+            return false;
+        }
+
+        _slotUnreadable = false;
 
         if (migratedFrom < SaveFormat.Current)
         {
@@ -512,6 +577,16 @@ public sealed class Game : ITechShop, IDisposable
         }
 
         Log.Write(LogLevel.Info, $"Loaded slot {slot}.");
+        return true;
+    }
+
+    private void RefuseToTouch(int slot, string reason)
+    {
+        _slotUnreadable = true;
+        Log.Write(LogLevel.Error, reason);
+        Log.Write(
+            LogLevel.Warning,
+            $"Slot {slot} will not be written to, so nothing is lost. Play on with --slot <n>, or press S to keep a copy and start over here.");
     }
 
     private void GrantDevResources()

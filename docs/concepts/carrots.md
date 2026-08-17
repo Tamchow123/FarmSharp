@@ -18,11 +18,16 @@ Plant(Crop.Carrot);     // refuses unless the ground is already soil
 ```csharp
 while (true)
 {
-    if (CanHarvest()) Harvest();
-
-    if (EntityHere == Entity.None)
+    if (GroundHere == Ground.Grassland)
     {
-        if (GroundHere == Ground.Grassland) Till();
+        Till();
+    }
+    else if (CanHarvest())
+    {
+        Harvest();
+    }
+    else if (EntityHere == Entity.None)
+    {
         Plant(Crop.Carrot);
     }
 
@@ -30,11 +35,13 @@ while (true)
 }
 ```
 
-Each pass over a tile does at most one useful thing: lift a ripe carrot, then, if the tile is now bare, prepare it and sow it. Tilling and planting are guarded by senses rather than attempted blindly, which is the idiomatic shape here — `GroundHere` and `EntityHere` are enum values you compare with `==`, they cost nothing to read, and every action you skip is ticks the rest of the farm spends growing.
+Each pass over a tile does at most one useful thing: break the ground the first time, lift a ripe carrot when there is one, and otherwise sow the bare soil. Note the order — the ground question comes first, because it is the one that decides whether the other two make sense. Tilling and planting are guarded by senses rather than attempted blindly, which is the idiomatic shape here: `GroundHere` and `EntityHere` are enum values you compare with `==`, they cost nothing to read, and every action you skip is ticks the rest of the farm spends growing.
 
 ## The usual trip-up
 
-The two failures are mirror images. Calling `Plant(Crop.Carrot)` on grassland does nothing except burn two ticks, because carrots will not take root without soil; and calling `Till()` at the top of every loop wipes the half-grown carrot standing on that tile, then flips the soil back to grassland for good measure. `Till()` is a toggle *and* a clearance, so only reach for it when `GroundHere == Ground.Grassland` and the tile is bare.
+Reaching for `EntityHere == Entity.None` to decide whether to till. On grassland that is never true, because grass creeps back onto bare ground the very next tick — so the loop walks the field for ever without breaking a single clod. Ask `GroundHere` when the question is about the ground and `EntityHere` when it is about the crop.
+
+The other two failures are mirror images. Calling `Plant(Crop.Carrot)` on grassland does nothing except burn two ticks, because carrots will not take root without soil; and calling `Till()` unconditionally wipes the half-grown carrot standing on that tile, then flips the soil back to grassland for good measure. `Till()` is a toggle *and* a clearance.
 
 ## Try this
 

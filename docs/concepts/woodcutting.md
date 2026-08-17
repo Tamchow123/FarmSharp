@@ -18,32 +18,28 @@ while (true)
 {
     if (GroundHere == Ground.Soil)
     {
-        Log("Soil here. Bushes want grassland.");
-        break;
-    }
-
-    if (EntityHere == Entity.None)
-    {
-        Plant(Crop.Bush);
+        Till();
     }
     else if (CanHarvest())
     {
         Harvest();
-        Log($"Wood: {ItemCount(Item.Wood)}");
     }
-    else
+    else if (EntityHere == Entity.Grass || EntityHere == Entity.None)
     {
-        Move(Direction.North);
-        Move(Direction.South);
+        Plant(Crop.Bush);
     }
+
+    Move(Direction.North);
 }
 ```
 
-The loop keeps one grassland tile permanently stocked: plant when the tile is bare, harvest when the bush is ripe, and otherwise take a short walk so the drone is not spinning on an empty branch. Each branch handles exactly one state of the tile, and the guard clause at the top leaves early rather than nesting the rest of the body inside an `else` — that flat, one-condition-per-branch shape is how C# reads best once the states multiply.
+The loop keeps a whole column of grassland permanently stocked. Soil gets turned back to grass, anything ripe gets lifted — hay from grass, wood from a bush — and any tile now carrying nothing but grass gets a bush put on it. Each branch handles exactly one state of the tile, in the order that decides the others: ground first, then ripeness, then what is standing there. That flat, one-condition-per-branch shape is how C# reads best once the states multiply.
 
 ## The usual trip-up
 
-The reflex carried over from carrots is to `Till()` first, and then `Plant(Crop.Bush)` quietly returns `false` for ever after: tilling converts grassland into soil, and soil is exactly what a bush will not accept. Choose the ground before you plant, because nothing in your kit turns soil back. The other tax is impatience — harvesting a bush that is not ripe destroys it and pays nothing, so always let `CanHarvest()` decide, never a tick count you guessed at.
+The reflex carried over from carrots is to `Till()` first, and then `Plant(Crop.Bush)` quietly returns `false` for ever after: tilling converts grassland into soil, and soil is exactly what a bush will not accept. `Till()` is a toggle, so a second call turns it back — but it clears the tile as it goes, so a growing bush is the price.
+
+The subtler one is waiting for `EntityHere == Entity.None` before planting. Bare grassland grows grass again the very next tick, so on grassland that condition is essentially never true; plant over the grass instead. And harvesting a bush that is not ripe destroys it and pays nothing, so always let `CanHarvest()` decide, never a tick count you guessed at.
 
 ## Try this
 

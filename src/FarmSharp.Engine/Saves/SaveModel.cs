@@ -21,23 +21,27 @@ public sealed class SaveModel
     /// <summary>How many ticks the farm had run.</summary>
     public long Tick { get; set; }
 
+    // Everything below is nullable on purpose: a hand-edited or truncated file can put JSON null
+    // anywhere, and System.Text.Json writes that straight over a property initialiser. The reader
+    // treats missing as default rather than failing.
+
     /// <summary>The grid.</summary>
-    public WorldSave World { get; set; } = new();
+    public WorldSave? World { get; set; } = new();
 
     /// <summary>Every drone.</summary>
-    public List<DroneSave> Drones { get; set; } = [];
+    public List<DroneSave>? Drones { get; set; } = [];
 
     /// <summary>Item counts by <see cref="Item"/> name.</summary>
-    public Dictionary<string, int> Inventory { get; set; } = [];
+    public Dictionary<string, int>? Inventory { get; set; } = [];
 
     /// <summary>Unlock levels by <see cref="Tech"/> name.</summary>
-    public Dictionary<string, int> Techs { get; set; } = [];
+    public Dictionary<string, int>? Techs { get; set; } = [];
 
     /// <summary>Running totals.</summary>
-    public StatsSave Stats { get; set; } = new();
+    public StatsSave? Stats { get; set; } = new();
 
     /// <summary>Preferences.</summary>
-    public SettingsSave Settings { get; set; } = new();
+    public SettingsSave? Settings { get; set; } = new();
 }
 
 /// <summary>The saved grid.</summary>
@@ -47,7 +51,7 @@ public sealed class WorldSave
     public int Size { get; set; } = 3;
 
     /// <summary>Every tile, row-major, exactly <c>Size * Size</c> of them.</summary>
-    public List<TileSave> Tiles { get; set; } = [];
+    public List<TileSave?>? Tiles { get; set; } = [];
 }
 
 /// <summary>One saved tile.</summary>
@@ -95,7 +99,7 @@ public sealed class StatsSave
     public long Purchases { get; set; }
 
     /// <summary>Items collected over the life of the save, by <see cref="Item"/> name.</summary>
-    public Dictionary<string, long> Collected { get; set; } = [];
+    public Dictionary<string, long>? Collected { get; set; } = [];
 }
 
 /// <summary>Saved preferences.</summary>

@@ -78,7 +78,10 @@ public static class SyntaxTechMap
         // ---- Tuples, Switch & Patterns ---------------------------------------------------------
         [SyntaxKind.TupleType] = Tech.PatternsAndTuples,
         [SyntaxKind.TupleExpression] = Tech.PatternsAndTuples,
-        [SyntaxKind.DeclarationExpression] = Tech.PatternsAndTuples,
+
+        // Deconstruction only. DeclarationExpression itself is NOT here: it also covers
+        // 'out var x', which anybody who can call a method is entitled to write.
+        [SyntaxKind.ParenthesizedVariableDesignation] = Tech.PatternsAndTuples,
         [SyntaxKind.SwitchStatement] = Tech.PatternsAndTuples,
         [SyntaxKind.SwitchExpression] = Tech.PatternsAndTuples,
         [SyntaxKind.IsExpression] = Tech.PatternsAndTuples,
@@ -185,6 +188,7 @@ public static class SyntaxTechMap
         [SyntaxKind.CollectionExpression] = "a collection expression",
         [SyntaxKind.TupleType] = "a tuple type",
         [SyntaxKind.TupleExpression] = "a tuple",
+        [SyntaxKind.ParenthesizedVariableDesignation] = "deconstruction",
         [SyntaxKind.SwitchStatement] = "'switch'",
         [SyntaxKind.SwitchExpression] = "a switch expression",
         [SyntaxKind.IsExpression] = "the 'is' operator",

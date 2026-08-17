@@ -105,7 +105,14 @@ public sealed class ScriptHost : IDisposable
                 finally
                 {
                     run.Finished = true;
-                    onFinished(failure);
+
+                    // Only the run that is still current may report itself finished. A run that was
+                    // abandoned because it would not stop must not tear down the one that replaced
+                    // it - Stop has already done that run's cleanup.
+                    if (ReferenceEquals(Volatile.Read(ref _run), run))
+                    {
+                        onFinished(failure);
+                    }
                 }
             },
             StackSizeBytes)

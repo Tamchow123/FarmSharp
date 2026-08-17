@@ -33,7 +33,9 @@ public static class ActionCosts
     {
         if (kind is ActionKind.Wait)
         {
-            return Math.Max(1, argument) * TimeUnits.PerTick;
+            // Clamped, because Wait(int.MaxValue) would otherwise overflow into a negative cost and
+            // the drone would finish the wait immediately.
+            return Math.Clamp(argument, 1, int.MaxValue / TimeUnits.PerTick) * TimeUnits.PerTick;
         }
 
         var units = TimeUnits.FromTicks(BaseTicks(kind));

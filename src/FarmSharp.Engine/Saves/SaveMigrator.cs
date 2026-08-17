@@ -41,8 +41,13 @@ public sealed class SaveMigrator
     public static int VersionOf(JsonObject root)
     {
         ArgumentNullException.ThrowIfNull(root);
-        return root.TryGetPropertyValue("Version", out var node) && node is not null
-            ? node.GetValue<int>()
+
+        // A hand-edited file can hold a string, a fraction or a boolean here. Anything that is not
+        // a whole number reads as "before versions existed", which the chain knows how to fix up.
+        return root.TryGetPropertyValue("Version", out var node)
+            && node is JsonValue value
+            && value.TryGetValue<int>(out var version)
+            ? version
             : 0;
     }
 

@@ -13,7 +13,7 @@ public static class SaveMapper
     {
         ArgumentNullException.ThrowIfNull(state);
 
-        var tiles = new List<TileSave>(state.World.Size * state.World.Size);
+        var tiles = new List<TileSave?>(state.World.Size * state.World.Size);
         foreach (var tile in state.World.Tiles)
         {
             tiles.Add(new TileSave
@@ -63,14 +63,21 @@ public static class SaveMapper
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(save);
 
-        var size = Math.Clamp(save.World.Size, FarmWorld.MinSize, FarmWorld.MaxSize);
+        // Every sub-object can arrive as JSON null, which System.Text.Json writes straight over the
+        // property initialisers. A save must never stop loading, so treat missing as default.
+        var world = save.World ?? new WorldSave();
+        var savedTiles = world.Tiles ?? [];
+        var stats = save.Stats ?? new StatsSave();
+        var settings = save.Settings ?? new SettingsSave();
+        var drones = save.Drones ?? [];
+
+        var size = Math.Clamp(world.Size, FarmWorld.MinSize, FarmWorld.MaxSize);
         var tiles = new Tile[size * size];
 
         for (var i = 0; i < tiles.Length; i++)
         {
-            if (i < save.World.Tiles.Count)
+            if (i < savedTiles.Count && savedTiles[i] is { } saved)
             {
-                var saved = save.World.Tiles[i];
                 tiles[i] = new Tile
                 {
                     Ground = Parse(saved.Ground, Ground.Grassland),
@@ -94,46 +101,49 @@ public static class SaveMapper
         state.Techs.Restore(ToEnumMap<Tech>(save.Techs));
 
         state.Drones.Clear();
-        if (save.Drones.Count == 0)
+        var last = size - 1;
+        foreach (var drone in drones.Where(static d => d is not null).OrderBy(static d => d.Id))
+        {
+            state.Drones.Add(new DroneState(
+                state.Drones.Count,
+                Math.Clamp(drone.X, 0, last),
+                Math.Clamp(drone.Y, 0, last)));
+        }
+
+        if (state.Drones.Count == 0)
         {
             state.Drones.Add(new DroneState(0, 0, 0));
         }
-        else
-        {
-            var last = size - 1;
-            foreach (var drone in save.Drones.OrderBy(static d => d.Id))
-            {
-                state.Drones.Add(new DroneState(
-                    state.Drones.Count,
-                    Math.Clamp(drone.X, 0, last),
-                    Math.Clamp(drone.Y, 0, last)));
-            }
-        }
 
-        state.Stats.TotalTicks = save.Stats.TotalTicks;
-        state.Stats.Harvests = save.Stats.Harvests;
-        state.Stats.Purchases = save.Stats.Purchases;
+        state.Stats.TotalTicks = Math.Max(0, stats.TotalTicks);
+        state.Stats.Harvests = Math.Max(0, stats.Harvests);
+        state.Stats.Purchases = Math.Max(0, stats.Purchases);
         state.Stats.Collected.Clear();
-        foreach (var (name, amount) in save.Stats.Collected)
+        foreach (var (name, amount) in stats.Collected ?? [])
         {
-            if (Enum.TryParse<Item>(name, ignoreCase: true, out var item))
+            if (TryParseMember<Item>(name, out var item))
             {
                 state.Stats.Collected[item] = amount;
             }
         }
 
-        state.Settings.TicksPerSecond = save.Settings.TicksPerSecond;
-        state.Settings.AutoRestart = save.Settings.AutoRestart;
-        state.Settings.Ascii = save.Settings.Ascii;
+        state.Settings.TicksPerSecond = settings.TicksPerSecond;
+        state.Settings.AutoRestart = settings.AutoRestart;
+        state.Settings.Ascii = settings.Ascii;
     }
 
-    private static Dictionary<TEnum, int> ToEnumMap<TEnum>(Dictionary<string, int> source)
+    private static Dictionary<TEnum, int> ToEnumMap<TEnum>(Dictionary<string, int>? source)
         where TEnum : struct, Enum
     {
         var result = new Dictionary<TEnum, int>();
+        if (source is null)
+        {
+            return result;
+        }
+
         foreach (var (name, value) in source)
         {
-            if (Enum.TryParse<TEnum>(name, ignoreCase: true, out var parsed))
+            if (TryParseMember<TEnum>(name, out var parsed))
             {
                 result[parsed] = value;
             }
@@ -142,7 +152,22 @@ public static class SaveMapper
         return result;
     }
 
-    private static TEnum Parse<TEnum>(string name, TEnum fallback)
+    private static TEnum Parse<TEnum>(string? name, TEnum fallback)
         where TEnum : struct, Enum =>
-        Enum.TryParse<TEnum>(name, ignoreCase: true, out var parsed) ? parsed : fallback;
+        TryParseMember<TEnum>(name, out var parsed) ? parsed : fallback;
+
+    /// <summary>
+    /// Parses a member by name only. <see cref="Enum.TryParse{TEnum}(string, bool, out TEnum)"/> also
+    /// accepts numbers, so a save saying <c>"99"</c> would otherwise produce an out-of-range value
+    /// and index straight off the end of the counts array.
+    /// </summary>
+    private static bool TryParseMember<TEnum>(string? name, out TEnum parsed)
+        where TEnum : struct, Enum
+    {
+        parsed = default;
+
+        return !string.IsNullOrWhiteSpace(name)
+            && Enum.TryParse(name, ignoreCase: true, out parsed)
+            && Enum.IsDefined(parsed);
+    }
 }

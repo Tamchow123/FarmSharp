@@ -31,6 +31,29 @@ public sealed class SaveStore
     /// <param name="slot">The slot number.</param>
     public string PathForSlot(int slot) => Path.Combine(Directory, $"slot-{slot}.json");
 
+    /// <summary>
+    /// Moves an unreadable slot aside so it is never overwritten, and returns where it went.
+    /// </summary>
+    /// <param name="slot">The slot to preserve.</param>
+    /// <returns>The new path, or <see langword="null"/> if there was nothing to move.</returns>
+    public string? SetAside(int slot)
+    {
+        var path = PathForSlot(slot);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var target = path + ".bad";
+        for (var attempt = 1; File.Exists(target); attempt++)
+        {
+            target = $"{path}.bad{attempt}";
+        }
+
+        File.Move(path, target);
+        return target;
+    }
+
     /// <summary>Whether a slot has been saved.</summary>
     /// <param name="slot">The slot number.</param>
     public bool Exists(int slot) => File.Exists(PathForSlot(slot));
@@ -81,8 +104,12 @@ public sealed class SaveStore
 
             return true;
         }
-        catch (Exception ex) when (ex is JsonException or InvalidDataException or NotSupportedException or IOException)
+        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
         {
+            // Deliberately broad. Anything at all can be in this file - a truncated write, a hand
+            // edit, a save from a build that has not been written yet - and none of it may stop the
+            // game from starting.
+            model = null;
             error = $"Could not read slot {slot}: {ex.Message}";
             return false;
         }
