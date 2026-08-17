@@ -12,6 +12,9 @@ internal sealed record CliOptions
     /// <summary>Render one frame and exit, for tests and for checking a terminal.</summary>
     internal bool Smoke { get; init; }
 
+    /// <summary>Regenerate the documentation that is derived from the code, then exit.</summary>
+    internal bool Docs { get; init; }
+
     /// <summary>Print usage and exit.</summary>
     internal bool Help { get; init; }
 
@@ -37,6 +40,7 @@ internal static class CommandLine
           --scripts <path>    use a different folder for your .cs files
           --saves <path>      use a different folder for save slots
           --smoke             render one frame, then exit
+          --docs              regenerate docs/UNLOCKS.md and docs/API.md, then exit
           --help              show this
         """;
 
@@ -48,6 +52,7 @@ internal static class CommandLine
 
         var options = new GameOptions();
         var smoke = false;
+        var docs = false;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -76,6 +81,10 @@ internal static class CommandLine
 
                 case "--smoke":
                     smoke = true;
+                    break;
+
+                case "--docs":
+                    docs = true;
                     break;
 
                 case "--slot":
@@ -119,7 +128,7 @@ internal static class CommandLine
             }
         }
 
-        return new CliOptions { Game = options, Smoke = smoke };
+        return new CliOptions { Game = options, Smoke = smoke, Docs = docs };
     }
 
     private static CliOptions Fail(string message) => new() { Error = message };

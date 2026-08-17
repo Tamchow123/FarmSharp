@@ -19,6 +19,16 @@ if (parsed.Error is not null)
     return 2;
 }
 
+if (parsed.Docs)
+{
+    foreach (var written in FarmSharp.Engine.Docs.DocsGenerator.WriteAll(GamePaths.Discover().Docs))
+    {
+        System.Console.WriteLine($"wrote {written}");
+    }
+
+    return 0;
+}
+
 // Touch the console once so Spectre creates it around the real standard output. Everything written
 // to System.Console after this point goes to the game log instead, which is what keeps a stray
 // Console.WriteLine in a player's script from scribbling over the live display.

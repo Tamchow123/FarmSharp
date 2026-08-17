@@ -63,6 +63,13 @@ public static class FarmMemberTechMap
     public static IReadOnlyCollection<string> KnownMembers => Map.Keys;
 
     /// <summary>
+    /// The unlocks that would allow a member, by name. Used by the documentation generator, which
+    /// works from reflection rather than from a compilation.
+    /// </summary>
+    /// <param name="name">The member's name.</param>
+    public static IReadOnlyList<Tech> RequiredByName(string name) => Map.GetValueOrDefault(name, []);
+
+    /// <summary>
     /// The unlocks that would allow a call to a <see cref="Farm"/> member. Empty means it is always
     /// allowed; more than one means any of them will do.
     /// </summary>

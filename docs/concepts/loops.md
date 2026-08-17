@@ -35,9 +35,10 @@ while (true)
 ```
 
 Each pass harvests the four tiles of a two-by-two block and returns the drone to where it started,
-so the next pass finds the grass regrown. Writing `while (true)` here is not sloppiness: the
-condition genuinely never becomes false, and C# recognises that shape, so the compiler will not
-complain about unreachable code after it. Press X when you want the shift to end.
+so the next pass finds the grass regrown. Writing `while (true)` here is not sloppiness: an endless
+shift is the honest shape of the problem, and saying so plainly beats inventing a condition that is
+never false anyway. Anything written after such a loop is unreachable, and the compiler will say so.
+Press X when you want the shift to end.
 
 ## The usual trip-up
 
